@@ -55,4 +55,8 @@
 #define ENGINE_GLUT_1016_DEFAULT_HEIGHT             834
 #define ENGINE_GLUT_1016_DEFAULT_WIDTH              1112
 
+// glut 1017
+#define ENGINE_GLUT_1017_DEFAULT_HEIGHT             834
+#define ENGINE_GLUT_1017_DEFAULT_WIDTH              1112
+
 #endif // DEFINES_49_H
