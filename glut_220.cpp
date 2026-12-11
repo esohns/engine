@@ -290,6 +290,13 @@ engine_glut_220_draw (void)
                                  32,
                                  buffers_a,
                                  filename_string);
+#else
+#if defined (STB_IMAGE_SUPPORT)
+    Common_Image_Tools::saveSTB (filename_string,
+                                 resolution_s,
+                                 4,
+                                 buffers_a);
+#endif // STB_IMAGE_SUPPORT
 #endif // ACE_WIN32 || ACE_WIN64
 
     cb_data_p->writeFrames--;

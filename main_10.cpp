@@ -108,26 +108,30 @@ do_print_usage (const std::string& programName_in)
             << std::endl;
   std::cout << ACE_TEXT_ALWAYS_CHAR ("currently available options:")
             << std::endl;
+  std::cout << ACE_TEXT_ALWAYS_CHAR ("-f [INTEGER]: write frames [")
+            << 0
+            << ACE_TEXT_ALWAYS_CHAR ("]")
+            << std::endl;
   std::string ui_definition_file_path = path_root;
   ui_definition_file_path += ACE_DIRECTORY_SEPARATOR_CHAR_A;
   ui_definition_file_path += ACE_TEXT_ALWAYS_CHAR ("");
-  std::cout << ACE_TEXT_ALWAYS_CHAR ("-g[PATH]   : ui definition file [")
+  std::cout << ACE_TEXT_ALWAYS_CHAR ("-g[PATH]    : ui definition file [")
             << ui_definition_file_path
             << ACE_TEXT_ALWAYS_CHAR ("]")
             << std::endl;
-  std::cout << ACE_TEXT_ALWAYS_CHAR ("-l         : log to a file [")
+  std::cout << ACE_TEXT_ALWAYS_CHAR ("-l          : log to a file [")
             << false
             << ACE_TEXT_ALWAYS_CHAR ("]")
             << std::endl;
-  std::cout << ACE_TEXT_ALWAYS_CHAR ("-m         : program mode [")
+  std::cout << ACE_TEXT_ALWAYS_CHAR ("-m          : program mode [")
             << ENGINE_MODE_DEFAULT
             << ACE_TEXT_ALWAYS_CHAR ("]")
             << std::endl;
-  std::cout << ACE_TEXT_ALWAYS_CHAR ("-t         : trace information [")
+  std::cout << ACE_TEXT_ALWAYS_CHAR ("-t          : trace information [")
             << false
             << ACE_TEXT_ALWAYS_CHAR ("]")
             << std::endl;
-  std::cout << ACE_TEXT_ALWAYS_CHAR ("-v         : print version information and exit [")
+  std::cout << ACE_TEXT_ALWAYS_CHAR ("-v          : print version information and exit [")
             << false
             << ACE_TEXT_ALWAYS_CHAR ("]")
             << std::endl;
@@ -136,6 +140,7 @@ do_print_usage (const std::string& programName_in)
 bool
 do_process_arguments (int argc_in,
                       ACE_TCHAR** argv_in, // cannot be const...
+                      int& frames_out,
                       std::string& UIDefinitionFilePath_out,
                       bool& logToFile_out,
                       enum Engine_ModeType& mode_out,
@@ -146,6 +151,7 @@ do_process_arguments (int argc_in,
     Common_File_Tools::getWorkingDirectory();
 
   // initialize results
+  frames_out = 0;
   UIDefinitionFilePath_out = path_root;
   UIDefinitionFilePath_out += ACE_DIRECTORY_SEPARATOR_CHAR_A;
   UIDefinitionFilePath_out += ACE_TEXT_ALWAYS_CHAR ("");
@@ -156,7 +162,7 @@ do_process_arguments (int argc_in,
 
   ACE_Get_Opt argument_parser (argc_in,
                                argv_in,
-                               ACE_TEXT ("g::lm:tv"),
+                               ACE_TEXT ("f:g::lm:tv"),
                                1,                         // skip command name
                                1,                         // report parsing errors
                                ACE_Get_Opt::PERMUTE_ARGS, // ordering
@@ -168,6 +174,13 @@ do_process_arguments (int argc_in,
   {
     switch (option)
     {
+      case 'f':
+      {
+        std::istringstream converter (ACE_TEXT_ALWAYS_CHAR (argument_parser.opt_arg ()),
+                                      std::ios_base::in);
+        converter >> frames_out;
+        break;
+      }
       case 'g':
       {
         UIDefinitionFilePath_out =
@@ -236,6 +249,7 @@ do_process_arguments (int argc_in,
 bool
 do_work (int argc_in,
          ACE_TCHAR* argv_in[],
+         int frames_in,
          const std::string& UIDefinitionFilePath_in,
          enum Engine_ModeType mode_in)
 {
@@ -274,7 +288,7 @@ do_work (int argc_in,
       cb_data_s.deltaAngle = 0.0f;
       cb_data_s.xOrigin = -1;
 
-      cb_data_s.writeFrames = 0; // *TODO*: 200 gives a(n almost) complete loop
+      cb_data_s.writeFrames = frames_in; // *TODO*: 200 gives a(n almost) complete loop
 
       // initialize GLUT
       glutInit (&argc_in, argv_in);
@@ -1506,6 +1520,7 @@ ACE_TMAIN (int argc_in,
 
   // step1a set defaults
   std::string path_root = Common_File_Tools::getWorkingDirectory ();
+  int frames_i = 0;
   std::string ui_definition_file_path = path_root;
   ui_definition_file_path += ACE_DIRECTORY_SEPARATOR_CHAR_A;
   ui_definition_file_path += ACE_TEXT_ALWAYS_CHAR ("");
@@ -1518,19 +1533,23 @@ ACE_TMAIN (int argc_in,
   // step1b: parse/process/validate configuration
   if (!do_process_arguments (argc_in,
                              argv_in,
+                             frames_i,
                              ui_definition_file_path,
                              log_to_file,
                              mode_type_e,
                              trace_information,
                              print_version_and_exit))
   {
-    do_print_usage (ACE_TEXT_ALWAYS_CHAR (ACE::basename (argv_in[0])));
+    do_print_usage (ACE_TEXT_ALWAYS_CHAR (ACE::basename (argv_in[0], ACE_DIRECTORY_SEPARATOR_CHAR)));
+
     goto clean;
   } // end IF
   if (print_version_and_exit)
   {
-    do_printVersion (ACE_TEXT_ALWAYS_CHAR (ACE::basename (argv_in[0])));
+    do_printVersion (ACE_TEXT_ALWAYS_CHAR (ACE::basename (argv_in[0], ACE_DIRECTORY_SEPARATOR_CHAR)));
+
     result = EXIT_SUCCESS;
+
     goto clean;
   } // end IF
 
@@ -1544,16 +1563,17 @@ ACE_TMAIN (int argc_in,
   {
     ACE_DEBUG ((LM_ERROR,
                 ACE_TEXT ("invalid argument(s), aborting\n")));
-    do_print_usage (ACE::basename (argv_in[0]));
+
+    do_print_usage (ACE_TEXT_ALWAYS_CHAR (ACE::basename (argv_in[0], ACE_DIRECTORY_SEPARATOR_CHAR)));
+
     goto clean;
   } // end IF
 
   // step1c: initialize logging and/or tracing
   if (log_to_file)
-    log_file_name =
-      Common_Log_Tools::getLogFilename (ACE_TEXT_ALWAYS_CHAR (engine_PACKAGE_NAME),
-                                        ACE_TEXT_ALWAYS_CHAR (ACE::basename (argv_in[0])));
-  if (!Common_Log_Tools::initialize (ACE_TEXT_ALWAYS_CHAR (ACE::basename (argv_in[0])), // program name
+    log_file_name = Common_Log_Tools::getLogFilename (ACE_TEXT_ALWAYS_CHAR (engine_PACKAGE_NAME),
+                                                      ACE_TEXT_ALWAYS_CHAR (ACE::basename (argv_in[0], ACE_DIRECTORY_SEPARATOR_CHAR)));
+  if (!Common_Log_Tools::initialize (ACE_TEXT_ALWAYS_CHAR (ACE::basename (argv_in[0], ACE_DIRECTORY_SEPARATOR_CHAR)), // program name
                                      log_file_name,              // log file name
                                      false,                      // log to syslog ?
                                      false,                      // trace messages ?
@@ -1562,6 +1582,7 @@ ACE_TMAIN (int argc_in,
   {
     ACE_DEBUG ((LM_ERROR,
                 ACE_TEXT ("failed to Common_Log_Tools::initialize(), aborting\n")));
+
     goto clean;
   } // end IF
 
@@ -1569,6 +1590,7 @@ ACE_TMAIN (int argc_in,
   // step2: do actual work
   result_3 = do_work (argc_in,
                       argv_in,
+                      frames_i,
                       ui_definition_file_path,
                       mode_type_e);
   timer.stop ();
@@ -1576,6 +1598,7 @@ ACE_TMAIN (int argc_in,
   {
     ACE_DEBUG ((LM_ERROR,
                 ACE_TEXT ("failed to do_work(), aborting\n")));
+
     goto clean;
   } // end IF
 
@@ -1596,6 +1619,7 @@ ACE_TMAIN (int argc_in,
   {
     ACE_DEBUG ((LM_ERROR,
                 ACE_TEXT ("failed to ACE_Profile_Timer::elapsed_time: \"%m\", aborting\n")));
+
     goto clean;
   } // end IF
   ACE_OS::memset (&elapsed_rusage, 0, sizeof (elapsed_rusage));
@@ -1641,8 +1665,8 @@ clean:
 
   // *PORTABILITY*: on Windows, finalize ACE
 #if defined (ACE_WIN32) || defined (ACE_WIN64)
-  result = ACE::fini ();
-  if (result == -1)
+  result_2 = ACE::fini ();
+  if (result_2 == -1)
     ACE_DEBUG ((LM_ERROR,
                 ACE_TEXT ("failed to ACE::fini(): \"%m\", continuing\n")));
 #endif // ACE_WIN32 || ACE_WIN64
